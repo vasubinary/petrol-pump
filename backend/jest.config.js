@@ -1,0 +1,27 @@
+module.exports = {
+  displayName: 'Petrol Pump Backend',
+  preset: 'ts-jest',
+  testEnvironment: 'node',
+  rootDir: '.',
+  testMatch: ['<rootDir>/src/**/*.spec.ts', '<rootDir>/test/**/*.spec.ts'],
+  collectCoverageFrom: [
+    'src/**/*.ts',
+    '!src/**/*.d.ts',
+    '!src/main.ts',
+    '!src/**/*.module.ts',
+    '!src/**/*.interface.ts',
+    '!src/**/*.enum.ts',
+    '!src/**/*.constant.ts',
+  ],
+  coverageDirectory: 'coverage',
+  coverageReporters: ['text', 'lcov', 'html'],
+  setupFilesAfterEnv: ['<rootDir>/test/setup.ts'],
+  moduleNameMapping: {
+    '^@/(.*)$': '<rootDir>/src/$1',
+    '^@/common/(.*)$': '<rootDir>/src/common/$1',
+    '^@/modules/(.*)$': '<rootDir>/src/modules/$1',
+    '^@/config/(.*)$': '<rootDir>/src/config/$1',
+  },
+  testTimeout: 10000,
+  verbose: true,
+};

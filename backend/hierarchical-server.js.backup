@@ -1,0 +1,1032 @@
+const express = require('express');
+const cors = require('cors');
+const jwt = require('jsonwebtoken');
+
+const app = express();
+const PORT = 3001;
+
+// Middleware
+app.use(cors());
+app.use(express.json());
+
+// JWT Secret
+const JWT_SECRET = 'your-secret-key';
+
+// File persistence
+const fs = require('fs');
+const path = require('path');
+const DB_FILE = path.join(__dirname, 'database.json');
+
+// Load database from file
+let database;
+try {
+  if (fs.existsSync(DB_FILE)) {
+    database = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+    // Convert date strings back to Date objects
+    Object.keys(database).forEach(key => {
+      if (Array.isArray(database[key])) {
+        database[key].forEach(item => {
+          Object.keys(item).forEach(prop => {
+            if (typeof item[prop] === 'string' && item[prop].match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)) {
+              item[prop] = new Date(item[prop]);
+            }
+          });
+        });
+      }
+    });
+    console.log('✅ Database loaded from file');
+  } else {
+    throw new Error('Database file not found');
+  }
+} catch (error) {
+  console.log('⚠️ Loading default database...');
+  database = {
+    // Default database structure will be loaded here
+    users: [],
+    customers: [],
+    pumps: [],
+    transactions: [],
+    gifts: [],
+    rewards: [],
+    giftRedemptions: []
+  };
+}
+
+// Role-based permissions
+const PERMISSIONS = {
+  Admin: ['all'], // Admin has all permissions
+  Supervisor: ['gifts', 'users', 'customers', 'reports', 'transactions'], // Supervisor can manage gifts, users, customers, reports, transactions
+  Employee: ['transactions', 'rewards'], // Employee can only create transactions and view rewards
+  Customer: ['rewards'] // Customer can only view rewards
+};
+
+// Middleware to check permissions
+const checkPermission = (requiredPermission) => {
+  return (req, res, next) => {
+    const token = req.headers.authorization?.replace('Bearer ', '');
+    
+    if (!token) {
+      return res.status(401).json({ success: false, message: 'No token provided' });
+    }
+    
+    try {
+      const decoded = jwt.verify(token, JWT_SECRET);
+      const user = database.users.find(u => u.id === decoded.sub);
+      
+      if (!user) {
+        return res.status(401).json({ success: false, message: 'User not found' });
+      }
+      
+      // Check if user has required permission
+      const userPermissions = PERMISSIONS[user.role] || [];
+      const hasPermission = userPermissions.includes('all') || userPermissions.includes(requiredPermission);
+      
+      if (!hasPermission) {
+        return res.status(403).json({ 
+          success: false, 
+          message: `Access denied. ${user.role} role does not have permission to ${requiredPermission}` 
+        });
+      }
+      
+      req.user = user;
+      next();
+    } catch (error) {
+      return res.status(401).json({ success: false, message: 'Invalid token' });
+    }
+  };
+};
+
+// Hierarchical Database Structure - Single Source of Truth
+const database = {
+  // Users (Admin, Supervisor, Employee, Customer)
+  users: [
+    {
+      id: '1',
+      email: 'admin@myfuel.com',
+      password: 'admin123',
+      firstName: 'MyFuel',
+      lastName: 'Admin',
+      role: 'Admin',
+      status: 'ACTIVE',
+      permissions: ['all'],
+      totalPoints: 1000,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    },
+    {
+      id: '2',
+      email: 'supervisor@myfuel.com',
+      password: 'super123',
+      firstName: 'Supervisor',
+      lastName: 'User',
+      role: 'Supervisor',
+      status: 'ACTIVE',
+      permissions: ['gifts', 'users', 'reports'],
+      totalPoints: 500,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    },
+    {
+      id: '3',
+      email: 'hardik@myfuel.com',
+      password: '123456',
+      firstName: 'Hardik',
+      lastName: 'Sharma',
+      role: 'Supervisor',
+      status: 'ACTIVE',
+      permissions: ['gifts', 'users', 'reports'],
+      location: 'Main Branch',
+      totalPoints: 750,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }
+  ],
+
+  // Customers (Registered users for rewards)
+  customers: [
+    {
+      id: '1',
+      name: 'John Doe',
+      email: 'john@example.com',
+      phone: '+1234567890',
+      vehicleNumber: 'ABC123',
+      totalPoints: 150,
+      isVerified: true,
+      location: 'Main Branch',
+      registrationDate: new Date('2024-01-15'),
+      lastActivity: new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    },
+    {
+      id: '2',
+      name: 'Jane Smith',
+      email: 'jane@example.com',
+      phone: '+1234567891',
+      vehicleNumber: 'XYZ789',
+      totalPoints: 75,
+      isVerified: true,
+      location: 'Branch A',
+      registrationDate: new Date('2024-01-20'),
+      lastActivity: new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    },
+    {
+      id: '3',
+      name: 'Hardik Sharma',
+      email: 'hardik@myfuel.com',
+      phone: '+1234567892',
+      vehicleNumber: 'HAR123',
+      totalPoints: 750,
+      isVerified: true,
+      location: 'Main Branch',
+      registrationDate: new Date('2024-01-25'),
+      lastActivity: new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    },
+    {
+      id: '4',
+      name: 'Mike Johnson',
+      email: 'mike@example.com',
+      phone: '+1234567893',
+      vehicleNumber: 'DEF456',
+      totalPoints: 200,
+      isVerified: true,
+      location: 'Main Branch',
+      registrationDate: new Date('2024-01-25'),
+      lastActivity: new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    },
+    {
+      id: '5',
+      name: 'Test User',
+      email: 'test@myfuel.com',
+      phone: '+1234567894',
+      vehicleNumber: 'TEST123',
+      totalPoints: 100,
+      isVerified: true,
+      location: 'Main Branch',
+      registrationDate: new Date('2024-01-26'),
+      lastActivity: new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }
+  ],
+
+  // Pumps (Fuel dispensing stations)
+  pumps: [
+    {
+      id: '1',
+      number: 1,
+      fuelType: 'petrol',
+      status: 'active',
+      fuelLevel: 85,
+      location: 'Pump 1 - Main Entrance',
+      lastMaintenance: new Date('2024-01-15'),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    },
+    {
+      id: '2',
+      number: 2,
+      fuelType: 'diesel',
+      status: 'active',
+      fuelLevel: 92,
+      location: 'Pump 2 - Main Entrance',
+      lastMaintenance: new Date('2024-01-10'),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    },
+    {
+      id: '3',
+      number: 3,
+      fuelType: 'petrol',
+      status: 'active',
+      fuelLevel: 78,
+      location: 'Pump 3 - Side Entrance',
+      lastMaintenance: new Date('2024-01-20'),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    },
+    {
+      id: '4',
+      number: 4,
+      fuelType: 'cng',
+      status: 'active',
+      fuelLevel: 95,
+      location: 'Pump 4 - Side Entrance',
+      lastMaintenance: new Date('2024-01-18'),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    },
+    {
+      id: '5',
+      number: 5,
+      fuelType: 'petrol',
+      status: 'maintenance',
+      fuelLevel: 45,
+      location: 'Pump 5 - Back Area',
+      lastMaintenance: new Date('2024-01-25'),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    },
+    {
+      id: '6',
+      number: 6,
+      fuelType: 'diesel',
+      status: 'active',
+      fuelLevel: 88,
+      location: 'Pump 6 - Back Area',
+      lastMaintenance: new Date('2024-01-22'),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }
+  ],
+
+  // Transactions (Fuel purchases)
+  transactions: [
+    {
+      id: '1',
+      customerId: '1',
+      pumpId: '1',
+      fuelType: 'petrol',
+      quantity: 25.5,
+      price: 4.02,
+      totalAmount: 102.50,
+      paymentMethod: 'card',
+      status: 'completed',
+      transactionDate: new Date('2024-01-15T10:30:00'),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    },
+    {
+      id: '2',
+      customerId: '2',
+      pumpId: '2',
+      fuelType: 'diesel',
+      quantity: 30.0,
+      price: 4.00,
+      totalAmount: 120.00,
+      paymentMethod: 'cash',
+      status: 'completed',
+      transactionDate: new Date('2024-01-20T14:15:00'),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }
+  ],
+
+  // Gifts (Reward items that can be redeemed)
+  gifts: [
+    {
+      id: '1',
+      name: 'Free Coffee',
+      description: 'Complimentary coffee with fuel purchase',
+      pointsRequired: 50,
+      value: 2.50,
+      category: 'Beverage',
+      isActive: true,
+      stock: 100,
+      imageUrl: '/images/coffee.jpg',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    },
+    {
+      id: '2',
+      name: 'Car Wash',
+      description: 'Free car wash service',
+      pointsRequired: 100,
+      value: 15.00,
+      category: 'Service',
+      isActive: true,
+      stock: 50,
+      imageUrl: '/images/car-wash.jpg',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    },
+    {
+      id: '3',
+      name: 'Fuel Discount',
+      description: '5% discount on next fuel purchase',
+      pointsRequired: 200,
+      value: 10.00,
+      category: 'Discount',
+      isActive: true,
+      stock: 1000,
+      imageUrl: '/images/discount.jpg',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }
+  ],
+
+  // Rewards (Points earned by customers)
+  rewards: [
+    {
+      id: '1',
+      customerId: '1',
+      transactionId: '1',
+      type: 'points',
+      points: 10,
+      value: 5.00,
+      description: 'Fuel purchase reward',
+      isRedeemed: false,
+      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    },
+    {
+      id: '2',
+      customerId: '2',
+      transactionId: '2',
+      type: 'points',
+      points: 12,
+      value: 6.00,
+      description: 'Fuel purchase reward',
+      isRedeemed: false,
+      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }
+  ],
+
+  // Gift Redemptions (When customers redeem gifts)
+  giftRedemptions: [
+    {
+      id: '1',
+      customerId: '1',
+      giftId: '1',
+      pointsUsed: 50,
+      redeemedAt: new Date('2024-01-16T09:00:00'),
+      status: 'completed',
+      redeemedBy: 'Supervisor',
+      notes: 'Free coffee redemption',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    },
+    {
+      id: '2',
+      customerId: '3',
+      giftId: '2',
+      pointsUsed: 100,
+      redeemedAt: new Date('2024-01-20T14:30:00'),
+      status: 'completed',
+      redeemedBy: 'Supervisor',
+      notes: 'Fuel discount redemption',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    },
+    {
+      id: '3',
+      customerId: '5',
+      giftId: '1',
+      pointsUsed: 50,
+      redeemedAt: new Date('2024-01-25T10:15:00'),
+      status: 'completed',
+      redeemedBy: 'Supervisor',
+      notes: 'Test user redemption',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }
+  ]
+  };
+}
+
+// Save database to file
+const saveDatabase = () => {
+  try {
+    // Convert Date objects to strings for JSON serialization
+    const dbToSave = JSON.parse(JSON.stringify(database, (key, value) => {
+      if (value instanceof Date) {
+        return value.toISOString();
+      }
+      return value;
+    }));
+    
+    fs.writeFileSync(DB_FILE, JSON.stringify(dbToSave, null, 2));
+    console.log('💾 Database saved to file');
+  } catch (error) {
+    console.error('❌ Error saving database:', error);
+  }
+};
+
+// Helper function to get related data
+const getRelatedData = (data, relations) => {
+  return data.map(item => {
+    const related = {};
+    relations.forEach(relation => {
+      if (relation === 'customer') {
+        related.customer = database.customers.find(c => c.id === item.customerId);
+      }
+      if (relation === 'pump') {
+        related.pump = database.pumps.find(p => p.id === item.pumpId);
+      }
+      if (relation === 'gift') {
+        related.gift = database.gifts.find(g => g.id === item.giftId);
+      }
+    });
+    return { ...item, ...related };
+  });
+};
+
+// Authentication endpoints
+app.post('/api/auth/test-login', (req, res) => {
+  const { email, password } = req.body;
+  
+  // Find user in database
+  const user = database.users.find(u => u.email === email && u.password === password);
+  
+  if (user) {
+    const payload = { sub: user.id, email: user.email, role: user.role };
+    const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
+    
+    return res.json({
+      success: true,
+      user: {
+        id: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        role: user.role,
+        status: user.status
+      },
+      access_token: token,
+    });
+  }
+  
+  return res.status(401).json({ success: false, message: 'Invalid credentials' });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const { email, password } = req.body;
+  
+  if (email === 'admin@myfuel.com' && password === 'admin123') {
+    const payload = { sub: '1', email, role: 'Admin' };
+    const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
+    
+    return res.json({
+      user: database.users.find(u => u.id === '1'),
+      access_token: token,
+    });
+  }
+  
+  return res.status(401).json({ message: 'Invalid credentials' });
+});
+
+// Pumps API
+app.get('/api/pumps', (req, res) => {
+  res.json({
+    success: true,
+    data: database.pumps,
+    total: database.pumps.length
+  });
+});
+
+app.post('/api/pumps', (req, res) => {
+  const newPump = {
+    id: (database.pumps.length + 1).toString(),
+    ...req.body,
+    createdAt: new Date(),
+    updatedAt: new Date()
+  };
+  database.pumps.push(newPump);
+  saveDatabase();
+  res.json({ success: true, data: newPump });
+});
+
+// Users API (for admin dashboard user management)
+app.get('/api/users', checkPermission('users'), (req, res) => {
+  // Admin can see all users, Supervisor can see employees and customers only
+  let filteredUsers = database.users;
+  
+  if (req.user.role === 'Supervisor') {
+    // Supervisor can only see employees and customers, not other supervisors or admins
+    filteredUsers = database.users.filter(user => 
+      user.role === 'Employee' || user.role === 'Customer'
+    );
+  }
+  
+  res.json({
+    success: true,
+    data: filteredUsers,
+    total: filteredUsers.length
+  });
+});
+
+app.post('/api/users', checkPermission('users'), (req, res) => {
+  // Check if user is trying to create a role higher than their own
+  const newUserRole = req.body.role;
+  const currentUserRole = req.user.role;
+  
+  if (currentUserRole === 'Supervisor' && (newUserRole === 'Admin' || newUserRole === 'Supervisor')) {
+    return res.status(403).json({ 
+      success: false, 
+      message: 'Supervisor cannot create Admin or Supervisor users' 
+    });
+  }
+  
+  const newUser = {
+    id: (database.users.length + 1).toString(),
+    ...req.body,
+    createdAt: new Date(),
+    updatedAt: new Date()
+  };
+  database.users.push(newUser);
+  saveDatabase();
+  res.json({ success: true, data: newUser });
+});
+
+app.put('/api/users/:id', checkPermission('users'), (req, res) => {
+  const index = database.users.findIndex(u => u.id === req.params.id);
+  if (index === -1) {
+    return res.status(404).json({ success: false, message: 'User not found' });
+  }
+  
+  const targetUser = database.users[index];
+  const currentUserRole = req.user.role;
+  
+  // Check if user is trying to modify a user with higher role
+  if (currentUserRole === 'Supervisor' && (targetUser.role === 'Admin' || targetUser.role === 'Supervisor')) {
+    return res.status(403).json({ 
+      success: false, 
+      message: 'Supervisor cannot modify Admin or Supervisor users' 
+    });
+  }
+  
+  // Check if user is trying to change role to something higher than their own
+  if (req.body.role && currentUserRole === 'Supervisor' && (req.body.role === 'Admin' || req.body.role === 'Supervisor')) {
+    return res.status(403).json({ 
+      success: false, 
+      message: 'Supervisor cannot change user role to Admin or Supervisor' 
+    });
+  }
+  
+  database.users[index] = {
+    ...database.users[index],
+    ...req.body,
+    updatedAt: new Date()
+  };
+  saveDatabase();
+  res.json({ success: true, data: database.users[index] });
+});
+
+app.delete('/api/users/:id', checkPermission('users'), (req, res) => {
+  const index = database.users.findIndex(u => u.id === req.params.id);
+  if (index === -1) {
+    return res.status(404).json({ success: false, message: 'User not found' });
+  }
+  
+  const targetUser = database.users[index];
+  const currentUserRole = req.user.role;
+  
+  // Check if user is trying to delete a user with higher role
+  if (currentUserRole === 'Supervisor' && (targetUser.role === 'Admin' || targetUser.role === 'Supervisor')) {
+    return res.status(403).json({ 
+      success: false, 
+      message: 'Supervisor cannot delete Admin or Supervisor users' 
+    });
+  }
+  
+  database.users.splice(index, 1);
+  saveDatabase();
+  res.json({ success: true, message: 'User deleted' });
+});
+
+// Customers API
+app.get('/api/customers', checkPermission('customers'), (req, res) => {
+  res.json({
+    success: true,
+    data: database.customers,
+    total: database.customers.length
+  });
+});
+
+// Public endpoints for Gift Redemption (temporary for testing)
+app.get('/api/customers/public', (req, res) => {
+  res.json({
+    success: true,
+    data: database.customers,
+    total: database.customers.length
+  });
+});
+
+// Location-based customers endpoint for supervisors
+app.get('/api/customers/location/:location', (req, res) => {
+  const { location } = req.params;
+  const customersInLocation = database.customers.filter(customer => customer.location === location);
+  
+  res.json({
+    success: true,
+    data: customersInLocation,
+    total: customersInLocation.length,
+    location: location
+  });
+});
+
+app.get('/api/gifts/public', (req, res) => {
+  res.json({
+    success: true,
+    data: database.gifts,
+    total: database.gifts.length
+  });
+});
+
+app.get('/api/gift-redemptions/public', (req, res) => {
+  const redemptionsWithRelations = getRelatedData(database.giftRedemptions, ['customer', 'gift']);
+  res.json({
+    success: true,
+    data: redemptionsWithRelations,
+    total: database.giftRedemptions.length
+  });
+});
+
+// Public POST endpoint for gift redemptions (for testing)
+app.post('/api/gift-redemptions/public', (req, res) => {
+  const newRedemption = {
+    id: (database.giftRedemptions.length + 1).toString(),
+    ...req.body,
+    createdAt: new Date(),
+    updatedAt: new Date()
+  };
+  database.giftRedemptions.push(newRedemption);
+  saveDatabase();
+  res.json({ success: true, data: newRedemption });
+});
+
+// Public users endpoint for testing
+app.get('/api/users/public', (req, res) => {
+  res.json({
+    success: true,
+    data: database.users,
+    total: database.users.length
+  });
+});
+
+// Public PUT endpoint for gifts (for testing)
+app.put('/api/gifts/:id', (req, res) => {
+  const index = database.gifts.findIndex(g => g.id === req.params.id);
+  if (index !== -1) {
+    database.gifts[index] = {
+      ...database.gifts[index],
+      ...req.body,
+      updatedAt: new Date()
+    };
+    res.json({ success: true, data: database.gifts[index] });
+  } else {
+    res.status(404).json({ success: false, message: 'Gift not found' });
+  }
+});
+
+app.post('/api/customers', checkPermission('customers'), (req, res) => {
+  const newCustomer = {
+    id: (database.customers.length + 1).toString(),
+    ...req.body,
+    createdAt: new Date(),
+    updatedAt: new Date()
+  };
+  database.customers.push(newCustomer);
+  saveDatabase();
+  res.json({ success: true, data: newCustomer });
+});
+
+app.put('/api/customers/:id', checkPermission('customers'), (req, res) => {
+  const index = database.customers.findIndex(c => c.id === req.params.id);
+  if (index !== -1) {
+    database.customers[index] = {
+      ...database.customers[index],
+      ...req.body,
+      updatedAt: new Date()
+    };
+    saveDatabase();
+    res.json({ success: true, data: database.customers[index] });
+  } else {
+    res.status(404).json({ success: false, message: 'Customer not found' });
+  }
+});
+
+app.delete('/api/customers/:id', checkPermission('customers'), (req, res) => {
+  const index = database.customers.findIndex(c => c.id === req.params.id);
+  if (index !== -1) {
+    database.customers.splice(index, 1);
+    res.json({ success: true, message: 'Customer deleted' });
+  } else {
+    res.status(404).json({ success: false, message: 'Customer not found' });
+  }
+});
+
+// Transactions API
+app.get('/api/transactions', checkPermission('transactions'), (req, res) => {
+  const transactionsWithRelations = getRelatedData(database.transactions, ['customer', 'pump']);
+  res.json({
+    success: true,
+    data: transactionsWithRelations,
+    total: database.transactions.length
+  });
+});
+
+app.post('/api/transactions', checkPermission('transactions'), (req, res) => {
+  const newTransaction = {
+    id: (database.transactions.length + 1).toString(),
+    ...req.body,
+    createdAt: new Date(),
+    updatedAt: new Date()
+  };
+  database.transactions.push(newTransaction);
+  saveDatabase();
+  res.json({ success: true, data: newTransaction });
+});
+
+// Gifts API (for supervisor dashboard)
+app.get('/api/gifts', checkPermission('gifts'), (req, res) => {
+  res.json({
+    success: true,
+    data: database.gifts,
+    total: database.gifts.length
+  });
+});
+
+app.post('/api/gifts', checkPermission('gifts'), (req, res) => {
+  const newGift = {
+    id: (database.gifts.length + 1).toString(),
+    ...req.body,
+    createdAt: new Date(),
+    updatedAt: new Date()
+  };
+  database.gifts.push(newGift);
+  saveDatabase();
+  res.json({ success: true, data: newGift });
+});
+
+// Rewards API (for admin dashboard)
+app.get('/api/rewards', (req, res) => {
+  const rewardsWithRelations = getRelatedData(database.rewards, ['customer']);
+  res.json({
+    success: true,
+    data: rewardsWithRelations,
+    total: database.rewards.length
+  });
+});
+
+app.post('/api/rewards', (req, res) => {
+  const newReward = {
+    id: (database.rewards.length + 1).toString(),
+    ...req.body,
+    createdAt: new Date(),
+    updatedAt: new Date()
+  };
+  database.rewards.push(newReward);
+  saveDatabase();
+  res.json({ success: true, data: newReward });
+});
+
+// Gift Redemptions API
+app.get('/api/gift-redemptions', (req, res) => {
+  const redemptionsWithRelations = getRelatedData(database.giftRedemptions, ['customer', 'gift']);
+  res.json({
+    success: true,
+    data: redemptionsWithRelations,
+    total: database.giftRedemptions.length
+  });
+});
+
+app.post('/api/gift-redemptions', (req, res) => {
+  const newRedemption = {
+    id: (database.giftRedemptions.length + 1).toString(),
+    ...req.body,
+    createdAt: new Date(),
+    updatedAt: new Date()
+  };
+  database.giftRedemptions.push(newRedemption);
+  saveDatabase();
+  res.json({ success: true, data: newRedemption });
+});
+
+// Dashboard Stats API
+app.get('/api/dashboard/stats', (req, res) => {
+  const totalRevenue = database.transactions.reduce((sum, t) => sum + t.totalAmount, 0);
+  const totalTransactions = database.transactions.length;
+  const activePumps = database.pumps.filter(p => p.status === 'active').length;
+  const totalCustomers = database.customers.length;
+  const totalGifts = database.gifts.length;
+  const totalRewards = database.rewards.length;
+  const totalRedemptions = database.giftRedemptions.length;
+  
+  const today = new Date();
+  const todayTransactions = database.transactions.filter(t => 
+    new Date(t.createdAt).toDateString() === today.toDateString()
+  );
+  const todayRevenue = todayTransactions.reduce((sum, t) => sum + t.totalAmount, 0);
+  
+  const fuelLevels = database.pumps.map(pump => ({
+    pump: pump.number,
+    level: pump.fuelLevel,
+    status: pump.fuelLevel > 70 ? 'Good' : pump.fuelLevel > 30 ? 'Low' : 'Critical'
+  }));
+
+  res.json({
+    success: true,
+    data: {
+      totalRevenue,
+      totalTransactions,
+      activePumps,
+      totalCustomers,
+      totalGifts,
+      totalRewards,
+      totalRedemptions,
+      todayRevenue,
+      todayTransactions: todayTransactions.length,
+      averageTransactionValue: totalTransactions > 0 ? totalRevenue / totalTransactions : 0,
+      fuelLevels
+    }
+  });
+});
+
+// Auth verification endpoint
+app.get('/api/auth/me', (req, res) => {
+  const token = req.headers.authorization?.replace('Bearer ', '');
+  if (!token) {
+    return res.status(401).json({ message: 'No token provided' });
+  }
+  
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    const user = database.users.find(u => u.id === decoded.sub);
+    if (user) {
+      res.json({ success: true, data: user });
+    } else {
+      res.status(401).json({ message: 'Invalid token' });
+    }
+  } catch (error) {
+    res.status(401).json({ message: 'Invalid token' });
+  }
+});
+
+// Auth verification endpoint
+app.get('/api/auth/verify', (req, res) => {
+  const token = req.headers.authorization?.replace('Bearer ', '');
+  if (!token) {
+    return res.status(401).json({ message: 'No token provided' });
+  }
+  
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    const user = database.users.find(u => u.id === decoded.sub);
+    if (user) {
+      res.json({ success: true, data: user });
+    } else {
+      res.status(401).json({ message: 'Invalid token' });
+    }
+  } catch (error) {
+    res.status(401).json({ message: 'Invalid token' });
+  }
+});
+
+// Search endpoint
+app.get('/api/search', (req, res) => {
+  const query = req.query.q?.toLowerCase() || '';
+  if (!query) {
+    return res.json({ success: true, data: [] });
+  }
+  
+  const results = [];
+  
+  // Search customers
+  database.customers.forEach(customer => {
+    if (customer.name.toLowerCase().includes(query) || 
+        customer.email.toLowerCase().includes(query) ||
+        customer.vehicleNumber.toLowerCase().includes(query)) {
+      results.push({
+        type: 'customer',
+        id: customer.id,
+        name: customer.name,
+        email: customer.email,
+        vehicleNumber: customer.vehicleNumber
+      });
+    }
+  });
+  
+  // Search pumps
+  database.pumps.forEach(pump => {
+    if (pump.location.toLowerCase().includes(query) ||
+        pump.fuelType.toLowerCase().includes(query)) {
+      results.push({
+        type: 'pump',
+        id: pump.id,
+        name: `Pump ${pump.number}`,
+        location: pump.location,
+        fuelType: pump.fuelType
+      });
+    }
+  });
+  
+  res.json({ success: true, data: results });
+});
+
+// Clear database endpoint
+app.delete('/api/clear-database', (req, res) => {
+  database.users = [
+    { id: '1', email: 'admin@myfuel.com', password: 'admin123', firstName: 'Admin', lastName: 'User', role: 'Admin', status: 'ACTIVE' }
+  ];
+  database.customers = [];
+  database.pumps = [];
+  database.transactions = [];
+  database.gifts = [];
+  database.rewards = [];
+  database.giftRedemptions = [];
+  
+  res.json({ 
+    success: true, 
+    message: 'Database cleared successfully',
+    data: {
+      users: database.users.length,
+      customers: database.customers.length,
+      pumps: database.pumps.length,
+      transactions: database.transactions.length,
+      gifts: database.gifts.length,
+      rewards: database.rewards.length,
+      giftRedemptions: database.giftRedemptions.length
+    }
+  });
+});
+
+// Health check
+app.get('/api/health', (req, res) => {
+  res.json({ 
+    status: 'OK', 
+    message: 'Hierarchical Petrol Pump Management System API',
+    timestamp: new Date().toISOString(),
+    database: {
+      users: database.users.length,
+      customers: database.customers.length,
+      pumps: database.pumps.length,
+      transactions: database.transactions.length,
+      gifts: database.gifts.length,
+      rewards: database.rewards.length,
+      giftRedemptions: database.giftRedemptions.length
+    }
+  });
+});
+
+// Start server
+app.listen(PORT, () => {
+  console.log(`🚀 Hierarchical Backend Server running on http://localhost:${PORT}`);
+  console.log(`📋 Test login endpoint: http://localhost:${PORT}/api/auth/test-login`);
+  console.log(`🔍 Health check: http://localhost:${PORT}/api/health`);
+  console.log(`📊 Dashboard stats: http://localhost:${PORT}/api/dashboard/stats`);
+  console.log(`\n📈 Hierarchical Database Status:`);
+  console.log(`   - Users: ${database.users.length}`);
+  console.log(`   - Customers: ${database.customers.length}`);
+  console.log(`   - Pumps: ${database.pumps.length}`);
+  console.log(`   - Transactions: ${database.transactions.length}`);
+  console.log(`   - Gifts: ${database.gifts.length}`);
+  console.log(`   - Rewards: ${database.rewards.length}`);
+  console.log(`   - Gift Redemptions: ${database.giftRedemptions.length}`);
+  console.log(`\n🔗 API Endpoints:`);
+  console.log(`   - Pumps: http://localhost:${PORT}/api/pumps`);
+  console.log(`   - Customers: http://localhost:${PORT}/api/customers`);
+  console.log(`   - Transactions: http://localhost:${PORT}/api/transactions`);
+  console.log(`   - Gifts: http://localhost:${PORT}/api/gifts`);
+  console.log(`   - Rewards: http://localhost:${PORT}/api/rewards`);
+  console.log(`   - Gift Redemptions: http://localhost:${PORT}/api/gift-redemptions`);
+});

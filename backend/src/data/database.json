@@ -1,0 +1,250 @@
+{
+  "users": [
+    {
+      "id": "user_1",
+      "firstName": "John",
+      "lastName": "Doe",
+      "email": "john.doe@example.com",
+      "role": "Supervisor",
+      "status": "ACTIVE",
+      "totalPoints": 0,
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2024-01-01T00:00:00.000Z"
+    },
+    {
+      "id": "user_2",
+      "firstName": "Jane",
+      "lastName": "Smith",
+      "email": "jane.smith@example.com",
+      "role": "Employee",
+      "status": "ACTIVE",
+      "totalPoints": 0,
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2024-01-01T00:00:00.000Z"
+    },
+    {
+      "id": "user_3",
+      "firstName": "Bob",
+      "lastName": "Johnson",
+      "email": "bob.johnson@example.com",
+      "role": "Customer",
+      "status": "ACTIVE",
+      "totalPoints": 150,
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2024-01-01T00:00:00.000Z"
+    },
+    {
+      "firstName": "Test",
+      "lastName": "User",
+      "email": "test@example.com",
+      "role": "Supervisor",
+      "id": "user_1760425754310",
+      "createdAt": "2025-10-14T07:09:14.310Z",
+      "updatedAt": "2025-10-14T07:09:14.310Z"
+    },
+    {
+      "firstName": "yash",
+      "lastName": "korat",
+      "email": "yashkorat22@gmail.com",
+      "password": "123456",
+      "role": "Supervisor",
+      "status": "ACTIVE",
+      "id": "user_1760426442866",
+      "createdAt": "2025-10-14T07:20:42.867Z",
+      "updatedAt": "2025-10-14T07:20:42.867Z"
+    },
+    {
+      "firstName": "yash",
+      "lastName": "korat",
+      "email": "yashkorat22@gmail.com",
+      "password": "123456",
+      "role": "Supervisor",
+      "status": "ACTIVE",
+      "id": "user_1760426478465",
+      "createdAt": "2025-10-14T07:21:18.465Z",
+      "updatedAt": "2025-10-14T07:21:18.465Z"
+    },
+    {
+      "firstName": "test",
+      "lastName": "test",
+      "email": "test@gmail.com",
+      "password": "test@gmail.com",
+      "role": "Supervisor",
+      "status": "ACTIVE",
+      "id": "user_1760426983816",
+      "createdAt": "2025-10-14T07:29:43.816Z",
+      "updatedAt": "2025-10-14T07:29:43.816Z"
+    },
+    {
+      "firstName": "yash",
+      "lastName": "korat",
+      "email": "yash12@gmail.com",
+      "password": "123456",
+      "role": "Employee",
+      "status": "ACTIVE",
+      "id": "user_1760502613772",
+      "createdAt": "2025-10-15T04:30:13.772Z",
+      "updatedAt": "2025-10-15T04:30:13.772Z"
+    },
+    {
+      "firstName": "Test",
+      "lastName": "Employee",
+      "email": "test.employee@example.com",
+      "password": "123456",
+      "phone": "+1234567890",
+      "role": "Employee",
+      "status": "ACTIVE",
+      "supervisorId": "user_1",
+      "id": "user_1760502819128",
+      "createdAt": "2025-10-15T04:33:39.128Z",
+      "updatedAt": "2025-10-15T04:33:39.128Z"
+    },
+    {
+      "firstName": "Yash",
+      "lastName": "Korat",
+      "email": "yash@gmail.com",
+      "password": "123456",
+      "phone": "+917043862463",
+      "role": "Customer",
+      "status": "ACTIVE",
+      "id": "user_1760511141773",
+      "createdAt": "2025-10-15T06:52:21.773Z",
+      "updatedAt": "2025-10-15T06:52:21.773Z"
+    },
+    {
+      "firstName": "Yash",
+      "lastName": "patel",
+      "email": "patel@gmail.com",
+      "password": "123456",
+      "phone": "+917043862463",
+      "role": "Employee",
+      "status": "ACTIVE",
+      "id": "user_1760511176499",
+      "createdAt": "2025-10-15T06:52:56.499Z",
+      "updatedAt": "2025-10-15T06:52:56.499Z"
+    },
+    {
+      "firstName": "Yash",
+      "lastName": "Korat",
+      "email": "yash123@gmail.com",
+      "password": "123456",
+      "phone": "+917043862463",
+      "role": "Employee",
+      "status": "ACTIVE",
+      "id": "user_1760511205901",
+      "createdAt": "2025-10-15T06:53:25.901Z",
+      "updatedAt": "2025-10-15T06:53:25.901Z"
+    },
+    {
+      "firstName": "yash",
+      "lastName": "korat",
+      "email": "yash11@gmail.com",
+      "password": "123456",
+      "phone": "123",
+      "role": "Employee",
+      "status": "ACTIVE",
+      "id": "user_1760511227732",
+      "createdAt": "2025-10-15T06:53:47.732Z",
+      "updatedAt": "2025-10-15T06:53:47.732Z"
+    },
+    {
+      "firstName": "Yash",
+      "lastName": "patel",
+      "email": "patel@gmail.com",
+      "password": "123456",
+      "phone": "+917043862464",
+      "role": "Employee",
+      "status": "ACTIVE",
+      "id": "user_1760511417308",
+      "createdAt": "2025-10-15T06:56:57.308Z",
+      "updatedAt": "2025-10-15T06:56:57.308Z"
+    },
+    {
+      "firstName": "Test",
+      "lastName": "User",
+      "email": "test@example.com",
+      "password": "123456",
+      "role": "Employee",
+      "status": "ACTIVE",
+      "id": "user_1760597113946",
+      "createdAt": "2025-10-16T06:45:13.946Z",
+      "updatedAt": "2025-10-16T06:45:13.946Z"
+    },
+    {
+      "firstName": "Test",
+      "lastName": "User",
+      "email": "test@example.com",
+      "password": "123456",
+      "role": "Employee",
+      "id": "user_1760605197034",
+      "createdAt": "2025-10-16T08:59:57.034Z",
+      "updatedAt": "2025-10-16T08:59:57.034Z"
+    }
+  ],
+  "pumps": [
+    {
+      "id": 1,
+      "name": "Pump 1",
+      "fuelTypes": ["Petrol", "Diesel"],
+      "status": "Active",
+      "location": "Main Station",
+      "capacity": 1000,
+      "supervisorId": "user_1",
+      "supervisorName": "John Doe",
+      "customerCount": 5
+    },
+    {
+      "id": 2,
+      "name": "Pump 2",
+      "fuelTypes": ["Petrol"],
+      "status": "Active",
+      "location": "Main Station",
+      "capacity": 800,
+      "supervisorId": "user_2",
+      "supervisorName": "Jane Smith",
+      "customerCount": 3
+    }
+  ],
+  "transactions": [
+    {
+      "id": "1",
+      "customerId": "customer1",
+      "customerName": "John Doe",
+      "pumpId": "pump1",
+      "pumpName": "Pump 1",
+      "fuelType": "Petrol",
+      "amount": 1500,
+      "liters": 15,
+      "points": 150,
+      "status": "Completed",
+      "timestamp": "2024-01-01T10:00:00.000Z",
+      "paymentMethod": "Card"
+    },
+    {
+      "id": "2",
+      "customerId": "customer2",
+      "customerName": "Jane Smith",
+      "pumpId": "pump2",
+      "pumpName": "Pump 2",
+      "fuelType": "Diesel",
+      "amount": 2000,
+      "liters": 20,
+      "points": 200,
+      "status": "Completed",
+      "timestamp": "2024-01-01T11:00:00.000Z",
+      "paymentMethod": "Cash"
+    }
+  ],
+  "rewards": [
+    {
+      "id": "reward_1",
+      "name": "Free Coffee",
+      "description": "Get a free coffee with your fuel purchase",
+      "points": 50,
+      "type": "Gift",
+      "status": "Active",
+      "total": 100,
+      "image": null
+    }
+  ]
+}

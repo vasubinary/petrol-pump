@@ -1,0 +1,98 @@
+{
+  "users": [
+    {
+      "id": "1",
+      "email": "admin@myfuel.com",
+      "password": "$2a$12$xkmM9dMrSQWSCFv4RqwTW.a7HMwvJQPGxruuKxovlAhTEyzRcEswe",
+      "firstName": "System",
+      "lastName": "Administrator",
+      "role": "Admin",
+      "status": "ACTIVE",
+      "permissions": [
+        "all"
+      ],
+      "totalPoints": 0,
+      "createdAt": "2024-01-15T00:00:00.000Z",
+      "updatedAt": "2024-01-15T00:00:00.000Z"
+    },
+    {
+      "id": "2",
+      "email": "yashkorat22@gmail.com",
+      "password": "$2a$12$xkmM9dMrSQWSCFv4RqwTW.a7HMwvJQPGxruuKxovlAhTEyzRcEswe",
+      "firstName": "yash",
+      "lastName": "korat",
+      "role": "Supervisor",
+      "status": "ACTIVE",
+      "totalPoints": 0,
+      "createdAt": "2024-01-15T00:00:00.000Z",
+      "updatedAt": "2024-01-15T00:00:00.000Z"
+    },
+    {
+      "id": "3",
+      "email": "parthbhai123@gmail.com",
+      "password": "$2a$12$L.MREGl8WaprY6pYht1WneGx2D44Zvlg9S17zlwd0Jtw10Ci3ugSG",
+      "firstName": "Parth",
+      "lastName": "Bhai",
+      "role": "Supervisor",
+      "status": "ACTIVE",
+      "totalPoints": 0,
+      "createdAt": "2025-10-31T10:31:57.130Z",
+      "updatedAt": "2025-10-31T10:52:16.028Z",
+      "lastLogin": "2025-10-31T10:52:16.028Z"
+    }
+  ],
+  "customers": [],
+  "pumps": [
+    {
+      "id": "1",
+      "number": 1,
+      "fuelType": "petrol",
+      "status": "active",
+      "fuelLevel": 100,
+      "location": "Pump 1 - Main Entrance",
+      "lastMaintenance": "2024-01-15T00:00:00.000Z",
+      "createdAt": "2024-01-15T00:00:00.000Z",
+      "updatedAt": "2024-01-15T00:00:00.000Z"
+    },
+    {
+      "id": "2",
+      "number": 2,
+      "fuelType": "diesel",
+      "status": "active",
+      "fuelLevel": 100,
+      "location": "Pump 2 - Main Entrance",
+      "lastMaintenance": "2024-01-15T00:00:00.000Z",
+      "createdAt": "2024-01-15T00:00:00.000Z",
+      "updatedAt": "2024-01-15T00:00:00.000Z"
+    }
+  ],
+  "transactions": [],
+  "gifts": [
+    {
+      "id": "1",
+      "name": "Free Coffee",
+      "description": "Complimentary coffee with fuel purchase",
+      "pointsRequired": 50,
+      "value": 2.5,
+      "category": "Beverage",
+      "isActive": true,
+      "stock": 100,
+      "createdAt": "2024-01-15T00:00:00.000Z",
+      "updatedAt": "2024-01-15T00:00:00.000Z"
+    },
+    {
+      "id": "2",
+      "name": "Car Wash",
+      "description": "Free car wash service",
+      "pointsRequired": 100,
+      "value": 15,
+      "category": "Service",
+      "isActive": true,
+      "stock": 50,
+      "createdAt": "2024-01-15T00:00:00.000Z",
+      "updatedAt": "2024-01-15T00:00:00.000Z"
+    }
+  ],
+  "rewards": [],
+  "giftRedemptions": []
+}

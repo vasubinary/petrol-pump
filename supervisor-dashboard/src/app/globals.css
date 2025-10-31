@@ -1,0 +1,17 @@
+/* Test CSS to verify if CSS is loading */
+body {
+  background-color: #f9fafb !important;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.test-class {
+  background-color: #3b82f6;
+  color: white;
+  padding: 1rem;
+  border-radius: 0.5rem;
+}
+
+/* Tailwind CSS */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
