@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Pagination from "@/components/ui/Pagination";
 
 export default function UsersPage() {
   const router = useRouter();
@@ -31,6 +32,8 @@ export default function UsersPage() {
   });
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalUsers, setTotalUsers] = useState(0);
 
   // Points editing states
   const [showEditPointsModal, setShowEditPointsModal] = useState(false);
@@ -160,12 +163,25 @@ export default function UsersPage() {
     return "Unknown User";
   };
 
-  // Fetch users from API
+  // Fetch users from API with pagination
   const fetchUsers = async () => {
     try {
       setLoading(true);
       const token = localStorage.getItem("authToken");
-      const response = await fetch("http://localhost:8000/users", {
+
+      // Build query parameters for pagination
+      const queryParams = new URLSearchParams({
+        page: currentPage.toString(),
+        limit: itemsPerPage.toString(),
+      });
+
+      const url = `http://localhost:8000/users?${queryParams.toString()}`;
+      console.log(`🌐 Making API request to: ${url}`);
+      console.log(
+        `🌐 Query params - page: ${currentPage}, limit: ${itemsPerPage}`
+      );
+
+      const response = await fetch(url, {
         method: "GET",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -176,50 +192,234 @@ export default function UsersPage() {
 
       if (response.ok) {
         const data = await response.json();
-        console.log("📊 Users API Response:", data);
+        console.log(
+          "📊 RAW Users API Response:",
+          JSON.stringify(data, null, 2)
+        );
+        console.log("📊 Requested Page:", currentPage, "Limit:", itemsPerPage);
 
         // Handle different response formats
-        if (data.users) {
-          // NestJS format: { users: [...], pagination: {...} }
-          const validUsers = data.users.filter(
-            (user: any) => user && typeof user === "object"
-          );
-          setUsers(validUsers);
-          console.log("✅ Fetched users (NestJS format):", validUsers.length);
-        } else if (data.data) {
-          // Alternative format: { data: [...] }
-          const validUsers = data.data.filter(
-            (user: any) => user && typeof user === "object"
-          );
-          setUsers(validUsers);
-          console.log("✅ Fetched users (data format):", validUsers.length);
-        } else if (Array.isArray(data)) {
-          // Direct array format: [...]
-          const validUsers = data.filter(
-            (user) => user && typeof user === "object"
-          );
-          setUsers(validUsers);
-          console.log("✅ Fetched users (array format):", validUsers.length);
-        } else {
-          console.log("⚠️ Unknown response format, using empty array");
-          setUsers([]);
+        let validUsers = [];
+        let paginationData = null;
+
+        // Primary format: { success: true, data: { users: [...], pagination: {...} } }
+        if (
+          data.success &&
+          data.data &&
+          data.data.users &&
+          data.data.pagination
+        ) {
+          console.log("✅ Using format: data.data.users");
+          validUsers = Array.isArray(data.data.users)
+            ? data.data.users.filter(
+                (user: any) => user && typeof user === "object"
+              )
+            : [];
+          paginationData = data.data.pagination;
         }
+        // Secondary format: { data: { users: [...], pagination: {...} } }
+        else if (data.data && data.data.users && data.data.pagination) {
+          console.log("✅ Using format: data.data.users (no success flag)");
+          validUsers = Array.isArray(data.data.users)
+            ? data.data.users.filter(
+                (user: any) => user && typeof user === "object"
+              )
+            : [];
+          paginationData = data.data.pagination;
+        }
+        // Tertiary format: { users: [...], pagination: {...} }
+        else if (data.users && data.pagination) {
+          console.log("✅ Using format: data.users");
+          validUsers = Array.isArray(data.users)
+            ? data.users.filter((user: any) => user && typeof user === "object")
+            : [];
+          paginationData = data.pagination;
+        }
+        // Fallback format: { data: [...] }
+        else if (data.data && Array.isArray(data.data)) {
+          console.log("✅ Using format: data.data (array)");
+          validUsers = data.data.filter(
+            (user: any) => user && typeof user === "object"
+          );
+        }
+        // Direct array format: [...]
+        else if (Array.isArray(data)) {
+          console.log("✅ Using format: direct array");
+          validUsers = data.filter((user) => user && typeof user === "object");
+        }
+        // Fallback: check if data.data exists but isn't an array
+        else if (data.data) {
+          console.warn(
+            "⚠️ data.data exists but format is unexpected:",
+            typeof data.data
+          );
+          console.warn("⚠️ Full data structure:", data);
+        } else {
+          console.error("❌ Unknown response format!", data);
+        }
+
+        console.log("📋 Parsed users count:", validUsers.length);
+        console.log("📋 Parsed users:", validUsers);
+        console.log("📋 Pagination data:", paginationData);
+
+        // Final validation before setting state
+        if (validUsers.length === 0 && currentPage > 1) {
+          console.error("❌ ERROR: Page 2+ returned 0 users!");
+          console.error(
+            "❌ Full response data:",
+            JSON.stringify(data, null, 2)
+          );
+          console.error("❌ Checking if users are in a different location...");
+
+          // Try to find users in any possible location
+          if (data.data && data.data.users) {
+            console.error("❌ data.data.users exists:", data.data.users);
+          }
+          if (data.users) {
+            console.error("❌ data.users exists:", data.users);
+          }
+          if (data.data && Array.isArray(data.data)) {
+            console.error("❌ data.data is array:", data.data);
+          }
+        }
+
+        // Set users - this is critical
+        console.log(`🔵 SETTING USERS STATE - Count: ${validUsers.length}`);
+        setUsers(validUsers);
+
+        // Double-check after a brief delay (for debugging)
+        setTimeout(() => {
+          console.log(
+            `🔍 Post-setUsers check - Users in state should be: ${validUsers.length}`
+          );
+        }, 100);
+
+        // Update pagination state from backend response
+        if (paginationData) {
+          const total = paginationData.total || 0;
+          const calculatedPages =
+            total > 0 ? Math.ceil(total / itemsPerPage) : 1;
+          const backendPages = paginationData.pages || calculatedPages;
+
+          console.log("📊 Backend pagination info:", {
+            requestedPage: currentPage,
+            requestedLimit: itemsPerPage,
+            totalUsers: total,
+            calculatedPages: calculatedPages,
+            backendPages: backendPages,
+            usersReturned: validUsers.length,
+          });
+
+          setTotalPages(Math.max(1, backendPages)); // Ensure at least 1 page
+          setTotalUsers(total);
+
+          // If current page exceeds total pages, reset to last valid page
+          if (currentPage > backendPages && backendPages > 0) {
+            console.log(
+              `⚠️ Current page ${currentPage} exceeds total pages ${backendPages}, resetting to page ${backendPages}`
+            );
+            setCurrentPage(backendPages);
+            return; // Exit early, useEffect will trigger another fetch
+          }
+
+          // If we're on a valid page but got 0 users, log a warning with full details
+          if (
+            currentPage <= backendPages &&
+            validUsers.length === 0 &&
+            total > 0
+          ) {
+            console.error(
+              `❌ CRITICAL: Page ${currentPage} returned 0 users but total is ${total}!`
+            );
+            console.error("❌ Backend Response:", data);
+            console.error("❌ Valid Users Array:", validUsers);
+            console.error("❌ Pagination Data:", paginationData);
+            console.error(
+              "❌ Current State - Page:",
+              currentPage,
+              "Total Pages:",
+              backendPages
+            );
+
+            // Try to debug what went wrong
+            if (data.data) {
+              console.error("❌ data.data structure:", data.data);
+              if (data.data.users) {
+                console.error("❌ data.data.users:", data.data.users);
+                console.error(
+                  "❌ data.data.users is array?",
+                  Array.isArray(data.data.users)
+                );
+              }
+            }
+          }
+
+          console.log("✅ Pagination state updated:", {
+            currentPage,
+            totalPages: backendPages,
+            totalUsers: total,
+            usersOnPage: validUsers.length,
+          });
+        } else {
+          // Fallback to client-side calculation if no pagination data
+          const calculatedPages =
+            validUsers.length > 0
+              ? Math.ceil(validUsers.length / itemsPerPage)
+              : 1;
+          console.warn(
+            "⚠️ No pagination data from backend, using client-side calculation"
+          );
+          setTotalPages(calculatedPages);
+          setTotalUsers(validUsers.length);
+        }
+
         setError(null);
+
+        // Log summary after state is updated
+        const finalTotalPages = paginationData
+          ? paginationData.pages ||
+            Math.ceil((paginationData.total || 0) / itemsPerPage)
+          : Math.ceil(validUsers.length / itemsPerPage);
+        const finalTotalUsers = paginationData?.total || validUsers.length;
+        console.log(
+          `✅ Fetched ${
+            validUsers.length
+          } users for page ${currentPage} of ${finalTotalPages} (showing users ${
+            (currentPage - 1) * itemsPerPage + 1
+          } to ${Math.min(
+            currentPage * itemsPerPage,
+            finalTotalUsers
+          )} of ${finalTotalUsers})`
+        );
       } else {
         console.error("❌ Failed to fetch users, status:", response.status);
         setError("Failed to fetch users");
+        setUsers([]);
       }
     } catch (err) {
       console.error("Error fetching users:", err);
       setError("Failed to fetch users");
+      setUsers([]);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
+    console.log(
+      `🔄 useEffect triggered - Page: ${currentPage}, ItemsPerPage: ${itemsPerPage}`
+    );
+    console.log(`🔄 About to fetch users for page ${currentPage}`);
     fetchUsers();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentPage, itemsPerPage]);
+
+  // Debug effect to track state changes
+  useEffect(() => {
+    console.log(
+      `📊 STATE UPDATE - users: ${users.length}, currentPage: ${currentPage}, totalPages: ${totalPages}, totalUsers: ${totalUsers}`
+    );
+  }, [users, currentPage, totalPages, totalUsers]);
 
   // Force viewport containment
   useEffect(() => {
@@ -313,16 +513,37 @@ export default function UsersPage() {
     setTimeout(() => setNotification(null), 3000);
   };
 
-  // Pagination logic
-  const validUsers = users.filter((user) => user && typeof user === "object");
-  const totalUsers = validUsers.length;
-  const totalPages = Math.ceil(totalUsers / itemsPerPage);
+  // Pagination logic - users are already paginated by backend
+  // Backend returns only the users for the current page, so we use them directly
+  const validUsers = users.filter((user) => {
+    const isValid = user && typeof user === "object";
+    if (!isValid) {
+      console.warn("⚠️ Invalid user object filtered out:", user);
+    }
+    return isValid;
+  });
+  const currentUsers = validUsers; // Backend already returns the correct page
   const startIndex = (currentPage - 1) * itemsPerPage;
-  const endIndex = startIndex + itemsPerPage;
-  const currentUsers = validUsers.slice(startIndex, endIndex);
+  const endIndex = startIndex + currentUsers.length;
+
+  // Debug: log actual user IDs
+  if (currentUsers.length > 0) {
+    console.log(
+      "📋 User IDs on current page:",
+      currentUsers.map((u: any) => u.id || u._id)
+    );
+  } else {
+    console.warn("⚠️ WARNING: currentUsers array is empty!");
+    console.warn("⚠️ Raw users array:", users);
+  }
 
   const handlePageChange = (page: number) => {
-    setCurrentPage(page);
+    // Ensure page is within valid range
+    const validPage = Math.max(1, Math.min(page, totalPages));
+    if (validPage !== page) {
+      console.log(`⚠️ Invalid page ${page}, adjusting to ${validPage}`);
+    }
+    setCurrentPage(validPage);
   };
 
   const handleItemsPerPageChange = (newItemsPerPage: number) => {
@@ -371,7 +592,8 @@ export default function UsersPage() {
         }
 
         if (newUser && typeof newUser === "object") {
-          setUsers([...users, newUser]);
+          // Refetch users to update pagination
+          await fetchUsers();
           setShowAddUserModal(false);
           showNotification(
             "success",
@@ -535,17 +757,14 @@ export default function UsersPage() {
       if (response.ok) {
         const data = await response.json();
         console.log("✅ User deleted successfully from popup:", data);
-        setUsers(
-          users.filter((u) => extractUserId(u) !== extractUserId(selectedUser))
-        );
+        // Refetch users to update pagination
+        await fetchUsers();
         setShowUserDetails(false);
         setSelectedUser(null);
         showNotification(
           "success",
           `${getUserDisplayName(selectedUser)} deleted successfully!`
         );
-        // Refresh the user list
-        fetchUsers();
       } else {
         const errorData = await response.json();
         console.error("❌ Failed to delete user from popup:", errorData);
@@ -857,610 +1076,524 @@ export default function UsersPage() {
               </tr>
             </thead>
             <tbody>
-              {currentUsers
-                .filter((user) => user && typeof user === "object")
-                .map((user) => (
-                  <tr
-                    key={extractUserId(user)}
+              {loading ? (
+                <tr>
+                  <td
+                    colSpan={8}
                     style={{
-                      borderBottom: "1px solid #e5e7eb",
-                      transition: "background-color 0.2s ease",
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor = "#f9fafb";
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = "transparent";
+                      padding: "40px",
+                      textAlign: "center",
+                      color: "#6b7280",
                     }}
                   >
-                    <td
+                    Loading users...
+                  </td>
+                </tr>
+              ) : currentUsers.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={8}
+                    style={{
+                      padding: "40px",
+                      textAlign: "center",
+                      color: "#6b7280",
+                    }}
+                  >
+                    <div
                       style={{
-                        padding: "12px 16px",
-                        fontSize: "14px",
-                        color: "#111827",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "8px",
+                        alignItems: "center",
                       }}
                     >
-                      <div
+                      <div>No users found on page {currentPage}</div>
+                      <div style={{ fontSize: "12px", color: "#9ca3af" }}>
+                        Total users: {totalUsers} | Total pages: {totalPages}
+                      </div>
+                      <div style={{ fontSize: "12px", color: "#9ca3af" }}>
+                        Users in state: {users.length} | Valid users:{" "}
+                        {validUsers.length}
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                currentUsers
+                  .filter((user) => user && typeof user === "object")
+                  .map((user) => (
+                    <tr
+                      key={extractUserId(user)}
+                      style={{
+                        borderBottom: "1px solid #e5e7eb",
+                        transition: "background-color 0.2s ease",
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.backgroundColor = "#f9fafb";
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.backgroundColor = "transparent";
+                      }}
+                    >
+                      <td
                         style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "12px",
+                          padding: "12px 16px",
+                          fontSize: "14px",
+                          color: "#111827",
                         }}
                       >
                         <div
                           style={{
-                            width: "32px",
-                            height: "32px",
-                            backgroundColor: "#e5e7eb",
-                            borderRadius: "50%",
                             display: "flex",
                             alignItems: "center",
-                            justifyContent: "center",
-                            flexShrink: "0",
+                            gap: "12px",
                           }}
                         >
-                          <span
+                          <div
                             style={{
-                              fontSize: "14px",
-                              fontWeight: "bold",
-                              color: "#374151",
+                              width: "32px",
+                              height: "32px",
+                              backgroundColor: "#e5e7eb",
+                              borderRadius: "50%",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              flexShrink: "0",
                             }}
                           >
-                            {getUserInitials(user)}
+                            <span
+                              style={{
+                                fontSize: "14px",
+                                fontWeight: "bold",
+                                color: "#374151",
+                              }}
+                            >
+                              {getUserInitials(user)}
+                            </span>
+                          </div>
+                          <span style={{ fontWeight: "500" }}>
+                            {getUserDisplayName(user)}
                           </span>
                         </div>
-                        <span style={{ fontWeight: "500" }}>
-                          {getUserDisplayName(user)}
-                        </span>
-                      </div>
-                    </td>
-                    <td
-                      style={{
-                        padding: "12px 16px",
-                        fontSize: "14px",
-                        color: "#6b7280",
-                      }}
-                    >
-                      {user.email}
-                    </td>
-                    <td
-                      style={{
-                        padding: "12px 16px",
-                        fontSize: "14px",
-                      }}
-                    >
-                      <select
-                        value={user.role}
-                        onChange={async (e) => {
-                          const newRole = e.target.value;
-                          try {
-                            const token = localStorage.getItem("authToken");
-                            const userId = extractUserId(user);
-                            console.log(
-                              "🔄 Updating role for user:",
-                              userId,
-                              "to:",
-                              newRole
-                            );
-                            const response = await fetch(
-                              `http://localhost:8000/users/${userId}`,
-                              {
-                                method: "PATCH",
-                                headers: {
-                                  "Content-Type": "application/json",
-                                  Authorization: `Bearer ${token}`,
-                                },
-                                body: JSON.stringify({ role: newRole }),
-                              }
-                            );
-
-                            if (response.ok) {
-                              const data = await response.json();
-                              console.log("✅ Role update response:", data);
-                              const newUsers = users.map((u) =>
-                                extractUserId(u) === extractUserId(user)
-                                  ? data
-                                  : u
-                              );
-                              setUsers(newUsers);
-                              showNotification(
-                                "success",
-                                `Role updated to ${newRole} for ${getUserDisplayName(
-                                  user
-                                )}`
-                              );
-                            } else {
-                              const errorData = await response.json();
-                              showNotification(
-                                "error",
-                                errorData.message || "Failed to update role"
-                              );
-                            }
-                          } catch (error) {
-                            console.error("Error updating role:", error);
-                            showNotification("error", "Failed to update role");
-                          }
-                        }}
+                      </td>
+                      <td
                         style={{
-                          padding: "4px 8px",
-                          borderRadius: "6px",
-                          border: "1px solid #d1d5db",
-                          fontSize: "12px",
-                          fontWeight: "500",
-                          backgroundColor: getRoleBg(user.role),
-                          color: getRoleColor(user.role),
-                          cursor: "pointer",
+                          padding: "12px 16px",
+                          fontSize: "14px",
+                          color: "#6b7280",
                         }}
                       >
-                        <option value="ADMIN">Admin</option>
-                        <option value="SUPERVISOR">Supervisor</option>
-                        <option value="OPERATOR">Operator</option>
-                        <option value="CUSTOMER">Customer</option>
-                      </select>
-                    </td>
-                    <td
-                      style={{
-                        padding: "12px 16px",
-                        fontSize: "14px",
-                      }}
-                    >
-                      <select
-                        value={user.status}
-                        onChange={async (e) => {
-                          const newStatus = e.target.value;
-                          console.log(
-                            "🔄 Status change event:",
-                            e.target.value
-                          );
-                          console.log("🔄 Current user status:", user.status);
-                          try {
-                            const token = localStorage.getItem("authToken");
-                            const userId = extractUserId(user);
-                            console.log(
-                              "🔄 Updating status for user:",
-                              userId,
-                              "from:",
-                              user.status,
-                              "to:",
-                              newStatus
-                            );
-                            const requestBody = { status: newStatus };
-                            console.log("🔄 Request body:", requestBody);
-                            const response = await fetch(
-                              `http://localhost:8000/users/${userId}`,
-                              {
-                                method: "PATCH",
-                                headers: {
-                                  "Content-Type": "application/json",
-                                  Authorization: `Bearer ${token}`,
-                                },
-                                body: JSON.stringify(requestBody),
-                              }
-                            );
-
-                            if (response.ok) {
-                              const data = await response.json();
-                              console.log("✅ Status update response:", data);
-                              console.log(
-                                "✅ Updated user status in response:",
-                                data.status
-                              );
-                              const newUsers = users.map((u) => {
-                                if (extractUserId(u) === extractUserId(user)) {
-                                  console.log(
-                                    "✅ Replacing user:",
-                                    u,
-                                    "with:",
-                                    data
-                                  );
-                                  return data;
-                                }
-                                return u;
-                              });
-                              console.log("✅ Updated users array:", newUsers);
-                              setUsers(newUsers);
-                              showNotification(
-                                "success",
-                                `Status updated to ${newStatus} for ${getUserDisplayName(
-                                  user
-                                )}`
-                              );
-                            } else {
-                              const errorData = await response.json();
-                              showNotification(
-                                "error",
-                                errorData.message || "Failed to update status"
-                              );
-                            }
-                          } catch (error) {
-                            console.error("Error updating status:", error);
-                            showNotification(
-                              "error",
-                              "Failed to update status"
-                            );
-                          }
-                        }}
+                        {user.email}
+                      </td>
+                      <td
                         style={{
-                          padding: "4px 8px",
-                          borderRadius: "6px",
-                          border: "1px solid #d1d5db",
-                          fontSize: "12px",
-                          fontWeight: "500",
-                          backgroundColor: getStatusBg(user.status),
-                          color: getStatusColor(user.status),
-                          cursor: "pointer",
+                          padding: "12px 16px",
+                          fontSize: "14px",
                         }}
                       >
-                        <option value="ACTIVE">Active</option>
-                        <option value="INACTIVE">Inactive</option>
-                      </select>
-                    </td>
-                    <td
-                      style={{
-                        padding: "12px 16px",
-                        fontSize: "14px",
-                        textAlign: "center",
-                      }}
-                    >
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          gap: "8px",
-                        }}
-                      >
-                        <span
-                          style={{
-                            padding: "4px 8px",
-                            backgroundColor: "#f0f9ff",
-                            color: "#0369a1",
-                            borderRadius: "6px",
-                            fontSize: "12px",
-                            fontWeight: "600",
-                            border: "1px solid #bae6fd",
-                          }}
-                        >
-                          {user.totalPoints || 0} pts
-                        </span>
-                        <button
-                          onClick={() => handleEditPoints(user)}
-                          style={{
-                            padding: "4px 8px",
-                            backgroundColor: "#f3f4f6",
-                            color: "#374151",
-                            borderRadius: "4px",
-                            border: "1px solid #d1d5db",
-                            fontSize: "12px",
-                            cursor: "pointer",
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "4px",
-                          }}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.backgroundColor = "#e5e7eb";
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.backgroundColor = "#f3f4f6";
-                          }}
-                        >
-                          ✏️ Edit
-                        </button>
-                      </div>
-                    </td>
-                    <td
-                      style={{
-                        padding: "12px 16px",
-                        fontSize: "14px",
-                        textAlign: "center",
-                      }}
-                    >
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          gap: "4px",
-                        }}
-                      >
-                        <span
-                          className="material-icons"
-                          style={{ fontSize: "16px", color: "#3b82f6" }}
-                        >
-                          local_gas_station
-                        </span>
-                        <span
-                          style={{
-                            padding: "2px 8px",
-                            backgroundColor:
-                              user.assignedPumps?.length > 0
-                                ? "#dbeafe"
-                                : "#f3f4f6",
-                            color:
-                              user.assignedPumps?.length > 0
-                                ? "#1d4ed8"
-                                : "#6b7280",
-                            borderRadius: "12px",
-                            fontSize: "12px",
-                            fontWeight: "500",
-                          }}
-                        >
-                          {user.assignedPumps?.length || 0}
-                        </span>
-                      </div>
-                    </td>
-                    <td
-                      style={{
-                        padding: "12px 16px",
-                        fontSize: "14px",
-                        color: "#6b7280",
-                      }}
-                    >
-                      {user.lastLogin}
-                    </td>
-                    <td
-                      style={{
-                        padding: "12px 16px",
-                        textAlign: "center",
-                      }}
-                    >
-                      <div
-                        style={{
-                          display: "flex",
-                          gap: "8px",
-                          justifyContent: "center",
-                        }}
-                      >
-                        <button
-                          onClick={() => handleUserClick(user)}
-                          style={{
-                            padding: "6px 12px",
-                            backgroundColor: "#3b82f6",
-                            color: "white",
-                            border: "none",
-                            borderRadius: "6px",
-                            fontSize: "12px",
-                            cursor: "pointer",
-                            transition: "all 0.2s ease",
-                          }}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.backgroundColor = "#2563eb";
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.backgroundColor = "#3b82f6";
-                          }}
-                        >
-                          View
-                        </button>
-                        <button
-                          onClick={async () => {
+                        <select
+                          value={user.role}
+                          onChange={async (e) => {
+                            const newRole = e.target.value;
                             try {
                               const token = localStorage.getItem("authToken");
                               const userId = extractUserId(user);
-                              console.log("🗑️ Removing user:", userId);
-
+                              console.log(
+                                "🔄 Updating role for user:",
+                                userId,
+                                "to:",
+                                newRole
+                              );
                               const response = await fetch(
                                 `http://localhost:8000/users/${userId}`,
                                 {
-                                  method: "DELETE",
+                                  method: "PATCH",
                                   headers: {
                                     "Content-Type": "application/json",
                                     Authorization: `Bearer ${token}`,
                                   },
+                                  body: JSON.stringify({ role: newRole }),
                                 }
                               );
 
                               if (response.ok) {
                                 const data = await response.json();
-                                console.log(
-                                  "✅ User deleted successfully:",
-                                  data
-                                );
-                                const newUsers = users.filter(
-                                  (u) =>
-                                    extractUserId(u) !== extractUserId(user)
+                                console.log("✅ Role update response:", data);
+                                const newUsers = users.map((u) =>
+                                  extractUserId(u) === extractUserId(user)
+                                    ? data
+                                    : u
                                 );
                                 setUsers(newUsers);
                                 showNotification(
                                   "success",
-                                  `${getUserDisplayName(
+                                  `Role updated to ${newRole} for ${getUserDisplayName(
                                     user
-                                  )} removed successfully`
+                                  )}`
                                 );
                               } else {
                                 const errorData = await response.json();
-                                console.error(
-                                  "❌ Failed to delete user:",
-                                  errorData
-                                );
                                 showNotification(
                                   "error",
-                                  errorData.message || "Failed to remove user"
+                                  errorData.message || "Failed to update role"
                                 );
                               }
                             } catch (error) {
-                              console.error("Error removing user:", error);
+                              console.error("Error updating role:", error);
                               showNotification(
                                 "error",
-                                "Failed to remove user"
+                                "Failed to update role"
                               );
                             }
                           }}
                           style={{
-                            padding: "6px 12px",
-                            backgroundColor: "#ef4444",
-                            color: "white",
-                            border: "none",
+                            padding: "4px 8px",
                             borderRadius: "6px",
+                            border: "1px solid #d1d5db",
                             fontSize: "12px",
+                            fontWeight: "500",
+                            backgroundColor: getRoleBg(user.role),
+                            color: getRoleColor(user.role),
                             cursor: "pointer",
-                            transition: "all 0.2s ease",
-                          }}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.backgroundColor = "#dc2626";
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.backgroundColor = "#ef4444";
                           }}
                         >
-                          Remove
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                          <option value="ADMIN">Admin</option>
+                          <option value="SUPERVISOR">Supervisor</option>
+                          <option value="OPERATOR">Operator</option>
+                          <option value="CUSTOMER">Customer</option>
+                        </select>
+                      </td>
+                      <td
+                        style={{
+                          padding: "12px 16px",
+                          fontSize: "14px",
+                        }}
+                      >
+                        <select
+                          value={user.status}
+                          onChange={async (e) => {
+                            const newStatus = e.target.value;
+                            console.log(
+                              "🔄 Status change event:",
+                              e.target.value
+                            );
+                            console.log("🔄 Current user status:", user.status);
+                            try {
+                              const token = localStorage.getItem("authToken");
+                              const userId = extractUserId(user);
+                              console.log(
+                                "🔄 Updating status for user:",
+                                userId,
+                                "from:",
+                                user.status,
+                                "to:",
+                                newStatus
+                              );
+                              const requestBody = { status: newStatus };
+                              console.log("🔄 Request body:", requestBody);
+                              const response = await fetch(
+                                `http://localhost:8000/users/${userId}`,
+                                {
+                                  method: "PATCH",
+                                  headers: {
+                                    "Content-Type": "application/json",
+                                    Authorization: `Bearer ${token}`,
+                                  },
+                                  body: JSON.stringify(requestBody),
+                                }
+                              );
+
+                              if (response.ok) {
+                                const data = await response.json();
+                                console.log("✅ Status update response:", data);
+                                console.log(
+                                  "✅ Updated user status in response:",
+                                  data.status
+                                );
+                                const newUsers = users.map((u) => {
+                                  if (
+                                    extractUserId(u) === extractUserId(user)
+                                  ) {
+                                    console.log(
+                                      "✅ Replacing user:",
+                                      u,
+                                      "with:",
+                                      data
+                                    );
+                                    return data;
+                                  }
+                                  return u;
+                                });
+                                console.log(
+                                  "✅ Updated users array:",
+                                  newUsers
+                                );
+                                setUsers(newUsers);
+                                showNotification(
+                                  "success",
+                                  `Status updated to ${newStatus} for ${getUserDisplayName(
+                                    user
+                                  )}`
+                                );
+                              } else {
+                                const errorData = await response.json();
+                                showNotification(
+                                  "error",
+                                  errorData.message || "Failed to update status"
+                                );
+                              }
+                            } catch (error) {
+                              console.error("Error updating status:", error);
+                              showNotification(
+                                "error",
+                                "Failed to update status"
+                              );
+                            }
+                          }}
+                          style={{
+                            padding: "4px 8px",
+                            borderRadius: "6px",
+                            border: "1px solid #d1d5db",
+                            fontSize: "12px",
+                            fontWeight: "500",
+                            backgroundColor: getStatusBg(user.status),
+                            color: getStatusColor(user.status),
+                            cursor: "pointer",
+                          }}
+                        >
+                          <option value="ACTIVE">Active</option>
+                          <option value="INACTIVE">Inactive</option>
+                        </select>
+                      </td>
+                      <td
+                        style={{
+                          padding: "12px 16px",
+                          fontSize: "14px",
+                          textAlign: "center",
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: "8px",
+                          }}
+                        >
+                          <span
+                            style={{
+                              padding: "4px 8px",
+                              backgroundColor: "#f0f9ff",
+                              color: "#0369a1",
+                              borderRadius: "6px",
+                              fontSize: "12px",
+                              fontWeight: "600",
+                              border: "1px solid #bae6fd",
+                            }}
+                          >
+                            {user.totalPoints || 0} pts
+                          </span>
+                          <button
+                            onClick={() => handleEditPoints(user)}
+                            style={{
+                              padding: "4px 8px",
+                              backgroundColor: "#f3f4f6",
+                              color: "#374151",
+                              borderRadius: "4px",
+                              border: "1px solid #d1d5db",
+                              fontSize: "12px",
+                              cursor: "pointer",
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "4px",
+                            }}
+                            onMouseEnter={(e) => {
+                              e.currentTarget.style.backgroundColor = "#e5e7eb";
+                            }}
+                            onMouseLeave={(e) => {
+                              e.currentTarget.style.backgroundColor = "#f3f4f6";
+                            }}
+                          >
+                            ✏️ Edit
+                          </button>
+                        </div>
+                      </td>
+                      <td
+                        style={{
+                          padding: "12px 16px",
+                          fontSize: "14px",
+                          textAlign: "center",
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: "4px",
+                          }}
+                        >
+                          <span
+                            className="material-icons"
+                            style={{ fontSize: "16px", color: "#3b82f6" }}
+                          >
+                            local_gas_station
+                          </span>
+                          <span
+                            style={{
+                              padding: "2px 8px",
+                              backgroundColor:
+                                user.assignedPumps?.length > 0
+                                  ? "#dbeafe"
+                                  : "#f3f4f6",
+                              color:
+                                user.assignedPumps?.length > 0
+                                  ? "#1d4ed8"
+                                  : "#6b7280",
+                              borderRadius: "12px",
+                              fontSize: "12px",
+                              fontWeight: "500",
+                            }}
+                          >
+                            {user.assignedPumps?.length || 0}
+                          </span>
+                        </div>
+                      </td>
+                      <td
+                        style={{
+                          padding: "12px 16px",
+                          fontSize: "14px",
+                          color: "#6b7280",
+                        }}
+                      >
+                        {user.lastLogin}
+                      </td>
+                      <td
+                        style={{
+                          padding: "12px 16px",
+                          textAlign: "center",
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: "flex",
+                            gap: "8px",
+                            justifyContent: "center",
+                          }}
+                        >
+                          <button
+                            onClick={() => handleUserClick(user)}
+                            style={{
+                              padding: "6px 12px",
+                              backgroundColor: "#3b82f6",
+                              color: "white",
+                              border: "none",
+                              borderRadius: "6px",
+                              fontSize: "12px",
+                              cursor: "pointer",
+                              transition: "all 0.2s ease",
+                            }}
+                            onMouseEnter={(e) => {
+                              e.currentTarget.style.backgroundColor = "#2563eb";
+                            }}
+                            onMouseLeave={(e) => {
+                              e.currentTarget.style.backgroundColor = "#3b82f6";
+                            }}
+                          >
+                            View
+                          </button>
+                          <button
+                            onClick={async () => {
+                              try {
+                                const token = localStorage.getItem("authToken");
+                                const userId = extractUserId(user);
+                                console.log("🗑️ Removing user:", userId);
+
+                                const response = await fetch(
+                                  `http://localhost:8000/users/${userId}`,
+                                  {
+                                    method: "DELETE",
+                                    headers: {
+                                      "Content-Type": "application/json",
+                                      Authorization: `Bearer ${token}`,
+                                    },
+                                  }
+                                );
+
+                                if (response.ok) {
+                                  const data = await response.json();
+                                  console.log(
+                                    "✅ User deleted successfully:",
+                                    data
+                                  );
+                                  // Refetch users to update pagination
+                                  await fetchUsers();
+                                  showNotification(
+                                    "success",
+                                    `${getUserDisplayName(
+                                      user
+                                    )} removed successfully`
+                                  );
+                                } else {
+                                  const errorData = await response.json();
+                                  console.error(
+                                    "❌ Failed to delete user:",
+                                    errorData
+                                  );
+                                  showNotification(
+                                    "error",
+                                    errorData.message || "Failed to remove user"
+                                  );
+                                }
+                              } catch (error) {
+                                console.error("Error removing user:", error);
+                                showNotification(
+                                  "error",
+                                  "Failed to remove user"
+                                );
+                              }
+                            }}
+                            style={{
+                              padding: "6px 12px",
+                              backgroundColor: "#ef4444",
+                              color: "white",
+                              border: "none",
+                              borderRadius: "6px",
+                              fontSize: "12px",
+                              cursor: "pointer",
+                              transition: "all 0.2s ease",
+                            }}
+                            onMouseEnter={(e) => {
+                              e.currentTarget.style.backgroundColor = "#dc2626";
+                            }}
+                            onMouseLeave={(e) => {
+                              e.currentTarget.style.backgroundColor = "#ef4444";
+                            }}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+              )}
             </tbody>
           </table>
         </div>
 
-        {/* Pagination Controls */}
-        {totalPages > 1 && (
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              marginTop: "20px",
-              paddingTop: "20px",
-              borderTop: "1px solid #e5e7eb",
-              flexWrap: "wrap",
-              gap: "16px",
-            }}
-          >
-            <div
-              style={{
-                fontSize: "14px",
-                color: "#6b7280",
-              }}
-            >
-              Page {currentPage} of {totalPages}
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                gap: "8px",
-                alignItems: "center",
-              }}
-            >
-              {/* Previous Button */}
-              <button
-                onClick={() => handlePageChange(currentPage - 1)}
-                disabled={currentPage === 1}
-                style={{
-                  padding: "8px 12px",
-                  border: "1px solid #d1d5db",
-                  borderRadius: "6px",
-                  backgroundColor: currentPage === 1 ? "#f9fafb" : "white",
-                  color: currentPage === 1 ? "#9ca3af" : "#374151",
-                  cursor: currentPage === 1 ? "not-allowed" : "pointer",
-                  fontSize: "14px",
-                  transition: "all 0.2s ease",
-                }}
-                onMouseEnter={(e) => {
-                  if (currentPage !== 1) {
-                    e.currentTarget.style.backgroundColor = "#f3f4f6";
-                    e.currentTarget.style.borderColor = "#9ca3af";
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (currentPage !== 1) {
-                    e.currentTarget.style.backgroundColor = "white";
-                    e.currentTarget.style.borderColor = "#d1d5db";
-                  }
-                }}
-              >
-                Previous
-              </button>
-
-              {/* Page Numbers */}
-              <div
-                style={{
-                  display: "flex",
-                  gap: "4px",
-                }}
-              >
-                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                  let pageNumber;
-                  if (totalPages <= 5) {
-                    pageNumber = i + 1;
-                  } else if (currentPage <= 3) {
-                    pageNumber = i + 1;
-                  } else if (currentPage >= totalPages - 2) {
-                    pageNumber = totalPages - 4 + i;
-                  } else {
-                    pageNumber = currentPage - 2 + i;
-                  }
-
-                  return (
-                    <button
-                      key={pageNumber}
-                      onClick={() => handlePageChange(pageNumber)}
-                      style={{
-                        padding: "8px 12px",
-                        border: "1px solid #d1d5db",
-                        borderRadius: "6px",
-                        backgroundColor:
-                          currentPage === pageNumber ? "#3b82f6" : "white",
-                        color: currentPage === pageNumber ? "white" : "#374151",
-                        cursor: "pointer",
-                        fontSize: "14px",
-                        fontWeight: currentPage === pageNumber ? "600" : "400",
-                        transition: "all 0.2s ease",
-                        minWidth: "40px",
-                      }}
-                      onMouseEnter={(e) => {
-                        if (currentPage !== pageNumber) {
-                          e.currentTarget.style.backgroundColor = "#f3f4f6";
-                          e.currentTarget.style.borderColor = "#9ca3af";
-                        }
-                      }}
-                      onMouseLeave={(e) => {
-                        if (currentPage !== pageNumber) {
-                          e.currentTarget.style.backgroundColor = "white";
-                          e.currentTarget.style.borderColor = "#d1d5db";
-                        }
-                      }}
-                    >
-                      {pageNumber}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Next Button */}
-              <button
-                onClick={() => handlePageChange(currentPage + 1)}
-                disabled={currentPage === totalPages}
-                style={{
-                  padding: "8px 12px",
-                  border: "1px solid #d1d5db",
-                  borderRadius: "6px",
-                  backgroundColor:
-                    currentPage === totalPages ? "#f9fafb" : "white",
-                  color: currentPage === totalPages ? "#9ca3af" : "#374151",
-                  cursor:
-                    currentPage === totalPages ? "not-allowed" : "pointer",
-                  fontSize: "14px",
-                  transition: "all 0.2s ease",
-                }}
-                onMouseEnter={(e) => {
-                  if (currentPage !== totalPages) {
-                    e.currentTarget.style.backgroundColor = "#f3f4f6";
-                    e.currentTarget.style.borderColor = "#9ca3af";
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (currentPage !== totalPages) {
-                    e.currentTarget.style.backgroundColor = "white";
-                    e.currentTarget.style.borderColor = "#d1d5db";
-                  }
-                }}
-              >
-                Next
-              </button>
-            </div>
-          </div>
+        {/* Professional Pagination Component */}
+        {totalPages > 0 && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={totalUsers}
+            itemsPerPage={itemsPerPage}
+            onPageChange={handlePageChange}
+            onItemsPerPageChange={handleItemsPerPageChange}
+            loading={loading}
+            showInfo={true}
+            showItemsPerPage={true}
+          />
         )}
       </div>
 
