@@ -62,6 +62,11 @@ export interface PumpStatus {
   pump: number;
   level: number;
   status: 'Good' | 'Low' | 'Critical';
+  name?: string;
+  fuelType?: string;
+  fuelTypes?: string[];
+  location?: string;
+  supervisor?: string;
 }
 
 export interface NavigationItem {

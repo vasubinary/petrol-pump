@@ -230,11 +230,12 @@ export default function DashboardPage() {
   };
 
   const handlePumpClick = (pumpId: string) => {
+    if (!stats) return;
     const pump = (stats.fuelLevels || []).find(
       (p) => p.pump.toString() === pumpId
     );
     if (pump) {
-      showNotification("info", `Opening ${pump.name} details...`);
+      showNotification("info", `Opening ${pump.name || `Pump ${pump.pump}`} details...`);
     } else {
       showNotification("info", `Opening pump ${pumpId} details...`);
     }
