@@ -235,7 +235,7 @@ export default function DashboardPage() {
       (p) => p.pump.toString() === pumpId
     );
     if (pump) {
-      showNotification("info", `Opening ${pump.name || `Pump ${pump.pump}`} details...`);
+      showNotification("info", `Opening ${pump.name} details...`);
     } else {
       showNotification("info", `Opening pump ${pumpId} details...`);
     }
